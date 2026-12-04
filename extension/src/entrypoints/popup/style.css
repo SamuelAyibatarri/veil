@@ -303,3 +303,34 @@ small {
   font-size: 11px;
   text-align: center;
 }
+
+.ner-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 22px;
+  font-size: 11px;
+}
+.ner-meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--live);
+  transition: width 150ms ease;
+}
+.ner-ready {
+  color: var(--live);
+}
+.ner-hint {
+  color: var(--text-3);
+}

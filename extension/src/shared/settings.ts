@@ -80,3 +80,13 @@ export async function updateDomain(host: string, fn: (d: DomainSettings) => Doma
 
 /** Is any tab currently screen-sharing (via getDisplayMedia)? Session-scoped: resets on browser restart. */
 export const sharingItem = storage.defineItem<boolean>('session:sharing', { fallback: false });
+
+export type NerStatus =
+  | { state: 'idle' }
+  | { state: 'downloading'; progress: number; file?: string }
+  | { state: 'ready' }
+  | { state: 'error'; message: string };
+
+export const nerStatusItem = storage.defineItem<NerStatus>('session:nerStatus', {
+  fallback: { state: 'idle' },
+});

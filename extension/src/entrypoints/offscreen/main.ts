@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { pipeline, env } from '@huggingface/transformers';
 import type { Detection } from '@/engine';
+import type { NerStatus } from '@/shared/settings';
 
 // Run 100% locally in the extension offscreen document; cache weights in IndexedDB.
 env.allowLocalModels = false;
@@ -17,17 +18,46 @@ type NerItem = {
 
 let nerPromise: Promise<(text: string, opts?: Record<string, unknown>) => Promise<NerItem[]>> | null = null;
 
+const report = (status: NerStatus) => {
+  browser.runtime.sendMessage({ type: 'veil:ner-status', status }).catch(() => {});
+};
+
 function getNer() {
   if (!nerPromise) {
-    nerPromise = pipeline('token-classification', 'Xenova/bert-base-NER', {
-      dtype: 'q8',
-    }) as unknown as Promise<(text: string, opts?: Record<string, unknown>) => Promise<NerItem[]>>;
+    report({ state: 'downloading', progress: 0 });
+    nerPromise = (
+      pipeline('token-classification', 'Xenova/bert-base-NER', {
+        dtype: 'q8',
+        progress_callback: (info: { status?: string; progress?: number; file?: string }) => {
+          if (info.status === 'progress' && typeof info.progress === 'number') {
+            report({ state: 'downloading', progress: Math.round(info.progress), file: info.file });
+          } else if (info.status === 'ready') {
+            report({ state: 'ready' });
+          }
+        },
+      }) as unknown as Promise<(text: string, opts?: Record<string, unknown>) => Promise<NerItem[]>>
+    )
+      .then((fn) => {
+        report({ state: 'ready' });
+        return fn;
+      })
+      .catch((err) => {
+        nerPromise = null;
+        report({ state: 'error', message: err instanceof Error ? err.message : 'Failed to load model' });
+        throw err;
+      });
   }
   return nerPromise;
 }
 
 browser.runtime.onMessage.addListener((raw: unknown, _sender, sendResponse) => {
   const msg = raw as { type?: string; text?: string };
+  if (msg?.type === 'veil:offscreen-warmup') {
+    getNer()
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   if (msg?.type !== 'veil:offscreen-ner' || typeof msg.text !== 'string') return;
 
   const text = msg.text;
@@ -37,7 +67,6 @@ browser.runtime.onMessage.addListener((raw: unknown, _sender, sendResponse) => {
       const dets: Detection[] = [];
       for (const item of items) {
         const label = item.entity_group ?? item.entity ?? '';
-        // Flag person names (PER) and locations/addresses (LOC) as PII
         if (!/PER|LOC/.test(label) || item.score < 0.85) continue;
         if (typeof item.start === 'number' && typeof item.end === 'number' && item.end > item.start) {
           dets.push({
@@ -53,5 +82,5 @@ browser.runtime.onMessage.addListener((raw: unknown, _sender, sendResponse) => {
     })
     .catch(() => sendResponse({ detections: [] }));
 
-  return true; // keep channel open for async response
+  return true;
 });

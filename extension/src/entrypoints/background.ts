@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { BackgroundMessageSchema } from '@/shared/messages';
-import { sharingItem } from '@/shared/settings';
+import { nerStatusItem, sharingItem } from '@/shared/settings';
 
 const OFFSCREEN_URL = 'offscreen.html';
 let creatingOffscreen: Promise<void> | null = null;
@@ -45,6 +45,19 @@ export default defineBackground(() => {
     const parsed = BackgroundMessageSchema.safeParse(raw);
     if (!parsed.success) return;
     const msg = parsed.data;
+
+    if (msg.type === 'veil:ner-status') {
+      nerStatusItem.setValue(msg.status);
+      return;
+    }
+
+    if (msg.type === 'veil:ner-warmup') {
+      ensureOffscreen()
+        .then(() => browser.runtime.sendMessage({ type: 'veil:offscreen-warmup' }))
+        .then(() => sendResponse({ ok: true }))
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
 
     if (msg.type === 'veil:ner-detect') {
       ensureOffscreen()

@@ -5,10 +5,12 @@ import {
   NewRuleSchema,
   domainOf,
   getSettings,
+  nerStatusItem,
   setSettings,
   sharingItem,
   updateDomain,
   watchSettings,
+  type NerStatus,
   type VeilSettings,
 } from '@/shared/settings';
 import { EMPTY_STATS, StatsSchema, type ContentMessage, type Stats } from '@/shared/messages';
@@ -37,6 +39,7 @@ export default function App() {
   const [s, setS] = useState<VeilSettings>(DEFAULT_SETTINGS);
   const [stats, setStats] = useState<Stats>(EMPTY_STATS);
   const [sharing, setSharing] = useState(false);
+  const [nerStatus, setNerStatus] = useState<NerStatus>({ state: 'idle' });
   const [host, setHost] = useState('');
   const [pattern, setPattern] = useState('');
   const [isRegex, setIsRegex] = useState(false);
@@ -45,9 +48,11 @@ export default function App() {
   useEffect(() => {
     getSettings().then(setS);
     sharingItem.getValue().then(setSharing);
+    nerStatusItem.getValue().then(setNerStatus);
     activeTab().then((t) => t?.url && setHost(new URL(t.url).hostname));
     const unwatchSettings = watchSettings(setS);
     const unwatchSharing = sharingItem.watch(setSharing);
+    const unwatchNer = nerStatusItem.watch(setNerStatus);
     const poll = () =>
       send<unknown>({ type: 'veil:get-stats' }).then((r) => {
         const p = StatsSchema.safeParse(r);
@@ -58,6 +63,7 @@ export default function App() {
     return () => {
       unwatchSettings();
       unwatchSharing();
+      unwatchNer();
       clearInterval(id);
     };
   }, []);
@@ -152,9 +158,37 @@ export default function App() {
         </label>
 
         <label className="row" title="Local in-browser NER (no data leaves your device)">
-          <input type="checkbox" checked={s.localAi} onChange={(e) => save({ ...s, localAi: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={s.localAi}
+            onChange={(e) => {
+              const next = e.target.checked;
+              save({ ...s, localAi: next });
+              if (next) browser.runtime.sendMessage({ type: 'veil:ner-warmup' }).catch(() => {});
+            }}
+          />
           Local AI (NER)
+          <span className="count">~108 MB</span>
         </label>
+
+        {s.localAi && (
+          <div className="ner-status">
+            {nerStatus.state === 'downloading' && (
+              <>
+                <div className="ner-meta">
+                  <span>Downloading model...</span>
+                  <span>{nerStatus.progress}%</span>
+                </div>
+                <div className="progress">
+                  <div className="progress-fill" style={{ width: `${nerStatus.progress}%` }} />
+                </div>
+              </>
+            )}
+            {nerStatus.state === 'ready' && <span className="ner-ready">Model ready (cached offline)</span>}
+            {nerStatus.state === 'idle' && <span className="ner-hint">Initializing local model...</span>}
+            {nerStatus.state === 'error' && <span className="err">{nerStatus.message}</span>}
+          </div>
+        )}
       </section>
 
       <section className="card">
