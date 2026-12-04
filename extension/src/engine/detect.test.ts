@@ -7,7 +7,8 @@ const spans = (t: string) => detect(t).map((d) => t.slice(d.start, d.end));
 describe('layer 1: regex', () => {
   test('cloud keys', () => {
     expect(rules('key AKIAIOSFODNN7EXAMPLE here')).toEqual(['aws-access-key']);
-    expect(rules('sk_' + 'live_4eC39HqLyjWDarjtT1zdp7dc') // split so GitHub push protection ignores the fixture).toEqual(['stripe-key']);
+    // fixture split so GitHub push protection doesn't flag it
+    expect(rules('sk_' + 'live_4eC39HqLyjWDarjtT1zdp7dc')).toEqual(['stripe-key']);
     expect(rules('ghp_1234567890abcdefghijklmnopqrstuvwxyzAB')).toEqual(['github-token']);
     expect(rules('OPENAI=sk-proj-abcDEF1234567890ghijKLMN')).toContain('openai-key');
   });
