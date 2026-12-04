@@ -46,6 +46,7 @@ export class Redactor {
   stop() {
     if (!this.running) return;
     this.running = false;
+    clearTimeout(this.changeTimer);
     this.observer.disconnect();
     document.removeEventListener('input', this.onInput, true);
     document.removeEventListener('change', this.onInput, true);

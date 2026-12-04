@@ -56,16 +56,24 @@ export default defineContentScript({
 
     if (window === window.top) {
       redactor.onChange = (stats) => {
-        browser.runtime.sendMessage({ type: 'veil:stats', stats } satisfies BackgroundMessage).catch(() => {});
+        try {
+          browser.runtime.sendMessage({ type: 'veil:stats', stats } satisfies BackgroundMessage).catch(() => {});
+        } catch {
+          // Extension context invalidated after reload — ignore
+        }
       };
     }
 
     // Bridge MAIN-world getDisplayMedia detector -> background service worker.
     const onWindowMsg = (e: MessageEvent) => {
       if (e.source !== window || e.data?.__veil !== 'sharing') return;
-      browser.runtime
-        .sendMessage({ type: 'veil:sharing', sharing: Boolean(e.data.sharing) } satisfies BackgroundMessage)
-        .catch(() => {});
+      try {
+        browser.runtime
+          .sendMessage({ type: 'veil:sharing', sharing: Boolean(e.data.sharing) } satisfies BackgroundMessage)
+          .catch(() => {});
+      } catch {
+        // Extension context invalidated after reload — ignore
+      }
     };
     window.addEventListener('message', onWindowMsg);
 
