@@ -95,21 +95,25 @@ export default function App() {
     <main>
       <header>
         <div className="title-row">
+          <span className={`dot ${sharing ? 'sharing' : s.enabled ? 'on' : ''}`} />
           <h1>Veil</h1>
-          {sharing && <span className="badge-live">SHARING</span>}
+          {sharing && <span className="status-pill">Sharing</span>}
         </div>
         <input
           type="checkbox"
+          className="switch"
           aria-label="Enable Veil"
           checked={s.enabled}
           onChange={(e) => save({ ...s, enabled: e.target.checked })}
         />
       </header>
 
-      <p className="total">
-        <strong>{stats.total}</strong> shielded on this tab
-        {stats.shields > 0 && <span className="sub"> · {stats.shields} manual</span>}
-      </p>
+      <div className="hero">
+        <span className="hero-num">{stats.total}</span>
+        <span className="hero-label">
+          shielded on this tab{stats.shields > 0 ? ` (${stats.shields} manual)` : ''}
+        </span>
+      </div>
 
       <section className="card">
         <div className="seg">
@@ -130,22 +134,22 @@ export default function App() {
         </div>
 
         {CATS.map(({ key, label }) => (
-          <label key={key}>
+          <label className="row" key={key}>
             <input
               type="checkbox"
               checked={s.categories[key]}
               onChange={(e) => save({ ...s, categories: { ...s.categories, [key]: e.target.checked } })}
             />
-            {label} <span>{stats[key]}</span>
+            {label} <span className="count">{stats[key]}</span>
           </label>
         ))}
 
-        <label>
+        <label className="row">
           <input type="checkbox" checked={s.entropy} onChange={(e) => save({ ...s, entropy: e.target.checked })} />
           Entropy scan
         </label>
 
-        <label title="Local in-browser NER (no data leaves your device)">
+        <label className="row" title="Local in-browser NER (no data leaves your device)">
           <input type="checkbox" checked={s.localAi} onChange={(e) => save({ ...s, localAi: e.target.checked })} />
           Local AI (NER)
         </label>
@@ -203,7 +207,7 @@ export default function App() {
       </section>
 
       {host && (
-        <label className="domain-row">
+        <label className="row domain-row">
           <input
             type="checkbox"
             checked={!domain.disabled}
