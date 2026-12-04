@@ -8,6 +8,31 @@ const DomainSettingsSchema = z.object({
   shields: z.array(z.string()).default([]),
 });
 
+export const CustomRuleSchema = z.object({
+  id: z.string(),
+  pattern: z.string().min(1),
+  regex: z.boolean().default(false),
+  caseSensitive: z.boolean().default(false),
+  enabled: z.boolean().default(true),
+});
+export type CustomRuleSetting = z.infer<typeof CustomRuleSchema>;
+
+/** Form validation for adding a rule (regex must compile). */
+export const NewRuleSchema = z
+  .object({ pattern: z.string().trim().min(1, 'Enter something to blur'), regex: z.boolean() })
+  .refine(
+    (r) => {
+      if (!r.regex) return true;
+      try {
+        new RegExp(r.pattern);
+        return !new RegExp(r.pattern).test(''); // reject patterns that match empty string
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Invalid regex (or it matches empty text)', path: ['pattern'] },
+  );
+
 /** Every field has a default → old, partial or corrupted storage always parses to something valid. */
 export const SettingsSchema = z.object({
   enabled: z.boolean().default(true),
@@ -16,9 +41,14 @@ export const SettingsSchema = z.object({
       secrets: z.boolean().default(true),
       pii: z.boolean().default(true),
       financial: z.boolean().default(true),
+      custom: z.boolean().default(true),
     })
     .prefault({}),
   entropy: z.boolean().default(true),
+  /** `always`, or only while a browser screen-share is active. */
+  activation: z.enum(['always', 'sharing']).default('always'),
+  /** User-defined things to blur, applied on every site. */
+  customRules: z.array(CustomRuleSchema).default([]),
   /** Layer 3 (local NER) — wired in a later step. */
   localAi: z.boolean().default(false),
   domains: z.record(z.string(), DomainSettingsSchema).default({}),
@@ -47,3 +77,6 @@ export async function updateDomain(host: string, fn: (d: DomainSettings) => Doma
   const s = await getSettings();
   await setSettings({ ...s, domains: { ...s.domains, [host]: fn(domainOf(s, host)) } });
 }
+
+/** Is any tab currently screen-sharing (via getDisplayMedia)? Session-scoped: resets on browser restart. */
+export const sharingItem = storage.defineItem<boolean>('session:sharing', { fallback: false });

@@ -1,5 +1,5 @@
 /** Pure engine types — no DOM / extension APIs so `web/` can reuse the engine. */
-export type Category = 'secrets' | 'pii' | 'financial';
+export type Category = 'secrets' | 'pii' | 'financial' | 'custom';
 
 export interface Detection {
   start: number;
@@ -15,6 +15,16 @@ export interface DetectOptions {
   categories?: Partial<Record<Category, boolean>>;
   /** Layer 2: Shannon-entropy catch-all for unknown tokens (counts as `secrets`). */
   entropy?: boolean;
+  /** User-defined terms / regexes (category `custom`). */
+  custom?: CustomRule[];
+}
+
+export interface CustomRule {
+  id: string;
+  /** Literal text, or a regex source when `regex` is true. */
+  pattern: string;
+  regex?: boolean;
+  caseSensitive?: boolean;
 }
 
 export interface Rule {

@@ -1,11 +1,44 @@
 import { detectEntropy } from './entropy';
 import { RULES } from './patterns';
-import type { Detection, DetectOptions } from './types';
+import type { CustomRule, Detection, DetectOptions } from './types';
 
 const DEFAULTS: Required<DetectOptions> = {
-  categories: { secrets: true, pii: true, financial: true },
+  categories: { secrets: true, pii: true, financial: true, custom: true },
   entropy: true,
+  custom: [],
 };
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const compiled = new Map<string, RegExp | null>();
+
+/** Compile (and cache) a custom rule. Returns null for invalid regexes instead of throwing. */
+export function compileCustomRule(r: CustomRule): RegExp | null {
+  const key = `${r.regex ? 1 : 0}${r.caseSensitive ? 1 : 0}:${r.pattern}`;
+  if (!compiled.has(key)) {
+    let re: RegExp | null = null;
+    try {
+      if (r.pattern) re = new RegExp(r.regex ? r.pattern : escapeRegex(r.pattern), r.caseSensitive ? 'gd' : 'gid');
+    } catch {
+      /* invalid user regex */
+    }
+    compiled.set(key, re);
+  }
+  return compiled.get(key)!;
+}
+
+function detectCustom(text: string, rules: CustomRule[]): Detection[] {
+  const out: Detection[] = [];
+  for (const r of rules) {
+    const re = compileCustomRule(r);
+    if (!re) continue;
+    re.lastIndex = 0;
+    for (const m of text.matchAll(re)) {
+      if (!m[0]) continue; // ignore zero-length matches
+      out.push({ start: m.index!, end: m.index! + m[0].length, category: 'custom', rule: `custom:${r.id}`, confidence: 1 });
+    }
+  }
+  return out;
+}
 
 /** Drop overlaps: keep the earliest, then longest, then most confident span. */
 export function mergeDetections(dets: Detection[]): Detection[] {
@@ -24,10 +57,11 @@ export function mergeDetections(dets: Detection[]): Detection[] {
 
 /** Synchronous Layers 1 + 2. Returns non-overlapping spans sorted by offset. */
 export function detect(text: string, options: DetectOptions = {}): Detection[] {
-  if (text.length < 5 || !/[0-9A-Za-z@]/.test(text)) return [];
   const cats = { ...DEFAULTS.categories, ...options.categories };
   const entropy = options.entropy ?? DEFAULTS.entropy;
-  const found: Detection[] = [];
+  // Custom rules run first and on short text too (a user term may be 3 chars).
+  const found: Detection[] = cats.custom && options.custom?.length ? detectCustom(text, options.custom) : [];
+  if (text.length < 5 || !/[0-9A-Za-z@]/.test(text)) return mergeDetections(found);
 
   for (const rule of RULES) {
     if (!cats[rule.category]) continue;

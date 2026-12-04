@@ -83,7 +83,7 @@ export class Redactor {
       }
       s.shields += root.querySelectorAll(`[${ATTR_SHIELD}]`).length;
     }
-    s.total = s.secrets + s.pii + s.financial + s.shields;
+    s.total = s.secrets + s.pii + s.financial + s.custom + s.shields;
     return s;
   }
 

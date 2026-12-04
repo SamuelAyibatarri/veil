@@ -48,3 +48,22 @@ describe('layer 2: entropy', () => {
     expect(detect('useCallbackWithDependencies')).toEqual([]);
   });
 });
+
+describe('custom rules', () => {
+  test('literal, case-insensitive, short terms', () => {
+    const custom = [{ id: '1', pattern: 'Acme' }];
+    expect(detect('Client: ACME corp', { custom }).map((d) => d.rule)).toEqual(['custom:1']);
+    expect(detect('acme', { custom }).length).toBe(1);
+  });
+  test('regex + invalid regex is ignored', () => {
+    const custom = [
+      { id: 'p', pattern: 'PRJ-\\d{4}', regex: true },
+      { id: 'bad', pattern: '([', regex: true },
+    ];
+    expect(detect('ticket PRJ-1234 open', { custom }).map((d) => d.rule)).toEqual(['custom:p']);
+  });
+  test('literal special chars are escaped', () => {
+    expect(detect('a.b.c', { custom: [{ id: 'x', pattern: 'a.b' }] }).length).toBe(1);
+    expect(detect('axb', { custom: [{ id: 'x', pattern: 'a.b' }] }).length).toBe(0);
+  });
+});

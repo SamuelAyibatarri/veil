@@ -3,16 +3,30 @@ import { Redactor, type RedactorConfig } from '@/content/redactor';
 import { installPeek } from '@/content/peek';
 import { pickElement } from '@/content/picker';
 import { cloak, domReady, uncloak } from '@/content/cloak';
-import { DEFAULT_SETTINGS, domainOf, getSettings, updateDomain, watchSettings, type VeilSettings } from '@/shared/settings';
+import {
+  DEFAULT_SETTINGS,
+  domainOf,
+  getSettings,
+  sharingItem,
+  updateDomain,
+  watchSettings,
+  type VeilSettings,
+} from '@/shared/settings';
 import { ContentMessageSchema, type BackgroundMessage } from '@/shared/messages';
 
 const host = location.hostname;
 
 const toConfig = (s: VeilSettings): RedactorConfig => ({
-  detect: { categories: s.categories, entropy: s.entropy },
+  detect: {
+    categories: s.categories,
+    entropy: s.entropy,
+    custom: s.customRules.filter((r) => r.enabled),
+  },
   shields: domainOf(s, host).shields,
 });
-const isActive = (s: VeilSettings) => s.enabled && !domainOf(s, host).disabled;
+
+const isActive = (s: VeilSettings, sharing: boolean) =>
+  s.enabled && !domainOf(s, host).disabled && (s.activation === 'always' || sharing);
 
 export default defineContentScript({
   matches: ['<all_urls>'],
@@ -21,9 +35,7 @@ export default defineContentScript({
   matchAboutBlank: true,
 
   async main(ctx) {
-    // Hide the page until the first full redaction pass is done (no flash of secrets).
     cloak();
-    // Fail-safe: start immediately with defaults so nothing paints unblurred while storage loads.
     const redactor = new Redactor(toConfig(DEFAULT_SETTINGS));
     redactor.start();
 
@@ -33,10 +45,23 @@ export default defineContentScript({
       };
     }
 
-    let removePeek: (() => void) | null = installPeek();
+    // Bridge MAIN-world getDisplayMedia detector -> background service worker.
+    const onWindowMsg = (e: MessageEvent) => {
+      if (e.source !== window || e.data?.__veil !== 'sharing') return;
+      browser.runtime
+        .sendMessage({ type: 'veil:sharing', sharing: Boolean(e.data.sharing) } satisfies BackgroundMessage)
+        .catch(() => {});
+    };
+    window.addEventListener('message', onWindowMsg);
 
-    const apply = (s: VeilSettings) => {
-      if (isActive(s)) {
+    let removePeek: (() => void) | null = installPeek();
+    let currentSettings = DEFAULT_SETTINGS;
+    let currentSharing = false;
+
+    const apply = (s: VeilSettings, sharing: boolean) => {
+      currentSettings = s;
+      currentSharing = sharing;
+      if (isActive(s, sharing)) {
         redactor.configure(toConfig(s));
         redactor.start();
         removePeek ??= installPeek();
@@ -46,17 +71,20 @@ export default defineContentScript({
         removePeek = null;
       }
     };
-    const initial = await getSettings();
-    apply(initial);
-    const unwatch = watchSettings(apply);
-    if (isActive(initial)) {
+
+    const [initialSettings, initialSharing] = await Promise.all([getSettings(), sharingItem.getValue()]);
+    apply(initialSettings, initialSharing);
+    const unwatchSettings = watchSettings((s) => apply(s, currentSharing));
+    const unwatchSharing = sharingItem.watch((sh) => apply(currentSettings, sh));
+
+    if (isActive(initialSettings, initialSharing)) {
       await domReady();
       redactor.rescan();
     }
     uncloak();
 
     const onMessage = (raw: unknown, _sender: unknown, respond: (r: unknown) => void) => {
-      if (window !== window.top) return; // only the top frame answers the popup
+      if (window !== window.top) return;
       const parsed = ContentMessageSchema.safeParse(raw);
       if (!parsed.success) return;
       const msg = parsed.data;
@@ -71,7 +99,9 @@ export default defineContentScript({
     browser.runtime.onMessage.addListener(onMessage);
 
     ctx.onInvalidated(() => {
-      unwatch();
+      unwatchSettings();
+      unwatchSharing();
+      window.removeEventListener('message', onWindowMsg);
       browser.runtime.onMessage.removeListener(onMessage);
       removePeek?.();
       redactor.stop();
