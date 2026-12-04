@@ -219,7 +219,7 @@ export default function App() {
 
       <div className="actions">
         <button className="primary" onClick={() => send({ type: 'veil:start-picker' }).then(() => window.close())}>
-          Click-to-Shield
+          Shield element
         </button>
         {domain.shields.length > 0 && (
           <button className="secondary" onClick={() => updateDomain(host, (d) => ({ ...d, shields: [] }))}>
@@ -228,7 +228,7 @@ export default function App() {
         )}
       </div>
 
-      <small>Hold Alt over blurred text to peek · 100% local</small>
+      <small>Hold Alt over blurred text to peek. 100% local.</small>
     </main>
   );
 }

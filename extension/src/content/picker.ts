@@ -30,7 +30,7 @@ export function pickElement(): Promise<string | null> {
       'position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #7c5cff;' +
       'background:rgba(124,92,255,.15);border-radius:4px;transition:all 60ms ease-out;';
     const tip = document.createElement('div');
-    tip.textContent = 'Veil: click to shield · Esc to cancel';
+    tip.textContent = 'Click an element to shield it, or press Esc to cancel';
     tip.style.cssText =
       'position:fixed;z-index:2147483647;top:12px;left:50%;transform:translateX(-50%);pointer-events:none;' +
       'font:600 12px system-ui;color:#fff;background:#1a1530;padding:6px 10px;border-radius:6px;';
