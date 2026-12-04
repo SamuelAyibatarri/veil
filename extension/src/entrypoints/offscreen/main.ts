@@ -6,6 +6,10 @@ import type { NerStatus } from '@/shared/settings';
 // Run 100% locally in the extension offscreen document; cache weights in IndexedDB.
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+if (env.backends?.onnx?.wasm) {
+  env.backends.onnx.wasm.wasmPaths = browser.runtime.getURL('/ort/' as Parameters<typeof browser.runtime.getURL>[0]);
+  env.backends.onnx.wasm.numThreads = 1;
+}
 
 type NerItem = {
   entity_group?: string;
