@@ -28,7 +28,9 @@ async function activeTab() {
 
 const send = async <T,>(msg: ContentMessage) => {
   const tab = await activeTab();
-  return tab?.id != null ? (browser.tabs.sendMessage(tab.id, msg) as Promise<T>).catch(() => undefined) : undefined;
+  return tab?.id != null
+    ? (browser.tabs.sendMessage(tab.id, msg, { frameId: 0 }) as Promise<T>).catch(() => undefined)
+    : undefined;
 };
 
 export default function App() {
