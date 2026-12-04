@@ -7,6 +7,6 @@ export default defineConfig({
   manifest: {
     name: 'Veil',
     description: 'Auto-blur secrets, PII and financial data while you screen-share. 100% local.',
-    permissions: ['storage', 'activeTab'],
+    permissions: ['storage', 'activeTab', 'offscreen'],
   },
 });

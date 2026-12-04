@@ -16,6 +16,20 @@ import { ContentMessageSchema, type BackgroundMessage } from '@/shared/messages'
 
 const host = location.hostname;
 
+const nerProvider = {
+  async detect(text: string) {
+    try {
+      const res = (await browser.runtime.sendMessage({
+        type: 'veil:ner-detect',
+        text,
+      } satisfies BackgroundMessage)) as { detections?: import('@/engine').Detection[] } | undefined;
+      return res?.detections ?? [];
+    } catch {
+      return [];
+    }
+  },
+};
+
 const toConfig = (s: VeilSettings): RedactorConfig => ({
   detect: {
     categories: s.categories,
@@ -23,6 +37,7 @@ const toConfig = (s: VeilSettings): RedactorConfig => ({
     custom: s.customRules.filter((r) => r.enabled),
   },
   shields: domainOf(s, host).shields,
+  ner: s.localAi ? nerProvider : undefined,
 });
 
 const isActive = (s: VeilSettings, sharing: boolean) =>

@@ -20,9 +20,10 @@ export const ContentMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type ContentMessage = z.infer<typeof ContentMessageSchema>;
 
-/** content → background */
+/** content/offscreen → background */
 export const BackgroundMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('veil:stats'), stats: StatsSchema }),
   z.object({ type: z.literal('veil:sharing'), sharing: z.boolean() }),
+  z.object({ type: z.literal('veil:ner-detect'), text: z.string() }),
 ]);
 export type BackgroundMessage = z.infer<typeof BackgroundMessageSchema>;

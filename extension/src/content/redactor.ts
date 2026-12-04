@@ -1,4 +1,4 @@
-import { detect, type Category, type Detection, type DetectOptions } from '@/engine';
+import { detect, type Category, type Detection, type DetectOptions, type NerProvider } from '@/engine';
 import { EMPTY_STATS, type Stats } from '@/shared/messages';
 import { ATTR, ATTR_SCRUBBED, ATTR_SHIELD, MASK_TAG, REDACTED, TEXT_ATTRS, injectStyle } from './dom';
 
@@ -9,6 +9,7 @@ const MARK_MAX_PARENT_TEXT = 160;
 export interface RedactorConfig {
   detect: DetectOptions;
   shields: string[];
+  ner?: NerProvider;
 }
 
 /**
@@ -159,10 +160,23 @@ export class Redactor {
     const dets = value.trim() ? detect(value, this.config.detect) : [];
     if (!dets.length) {
       if (parent.hasAttribute(ATTR)) this.reevaluateMark(parent);
+      if (this.config.ner && this.config.detect.categories?.pii !== false && value.trim().length >= 15) {
+        this.runNer(t, value);
+      }
       return;
     }
     if (this.shouldMarkParent(parent, value, dets)) parent.setAttribute(ATTR, dets[0]!.category);
     else this.wrap(t, dets);
+  }
+
+  private async runNer(t: Text, snapshot: string) {
+    const dets = await this.config.ner!.detect(snapshot);
+    if (!this.running || !t.isConnected || t.data !== snapshot || !dets.length) return;
+    const parent = t.parentElement;
+    if (!parent) return;
+    if (this.shouldMarkParent(parent, snapshot, dets)) parent.setAttribute(ATTR, dets[0]!.category);
+    else this.wrap(t, dets);
+    this.emit();
   }
 
   private shouldMarkParent(parent: Element, value: string, dets: Detection[]) {
