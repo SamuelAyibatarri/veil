@@ -17,6 +17,7 @@ export const EMPTY_STATS: Stats = { secrets: 0, pii: 0, financial: 0, custom: 0,
 export const ContentMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('veil:get-stats') }),
   z.object({ type: z.literal('veil:start-picker') }),
+  z.object({ type: z.literal('veil:sync') }),
 ]);
 export type ContentMessage = z.infer<typeof ContentMessageSchema>;
 

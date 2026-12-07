@@ -77,7 +77,7 @@ export default function App() {
 
   const save = (next: VeilSettings) => {
     setS(next);
-    setSettings(next);
+    setSettings(next).then(() => send({ type: 'veil:sync' }));
   };
 
   const addRule = (e: React.FormEvent) => {
@@ -254,7 +254,9 @@ export default function App() {
           <input
             type="checkbox"
             checked={!domain.disabled}
-            onChange={(e) => updateDomain(host, (d) => ({ ...d, disabled: !e.target.checked }))}
+            onChange={(e) =>
+              updateDomain(host, (d) => ({ ...d, disabled: !e.target.checked })).then(() => send({ type: 'veil:sync' }))
+            }
           />
           Active on {host}
         </label>

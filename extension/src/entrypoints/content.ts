@@ -107,10 +107,15 @@ export default defineContentScript({
     uncloak();
 
     const onMessage = (raw: unknown, _sender: unknown, respond: (r: unknown) => void) => {
-      if (window !== window.top) return;
       const parsed = ContentMessageSchema.safeParse(raw);
       if (!parsed.success) return;
       const msg = parsed.data;
+      if (msg.type === 'veil:sync') {
+        Promise.all([getSettings(), sharingItem.getValue()]).then(([s, sh]) => apply(s, sh));
+        respond(true);
+        return;
+      }
+      if (window !== window.top) return;
       if (msg.type === 'veil:get-stats') respond(redactor.stats());
       if (msg.type === 'veil:start-picker') {
         pickElement().then((sel) => {
