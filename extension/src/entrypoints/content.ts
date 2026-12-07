@@ -14,7 +14,7 @@ import {
 } from '@/shared/settings';
 import { ContentMessageSchema, type BackgroundMessage } from '@/shared/messages';
 
-const host = location.hostname;
+const host = location.hostname || 'local-file';
 
 const nerProvider = {
   async detect(text: string) {

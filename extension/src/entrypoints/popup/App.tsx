@@ -49,7 +49,14 @@ export default function App() {
     getSettings().then(setS);
     sharingItem.getValue().then(setSharing);
     nerStatusItem.getValue().then(setNerStatus);
-    activeTab().then((t) => t?.url && setHost(new URL(t.url).hostname));
+    activeTab().then((t) => {
+      if (!t?.url) return;
+      try {
+        setHost(new URL(t.url).hostname || 'local-file');
+      } catch {
+        setHost('local-file');
+      }
+    });
     const unwatchSettings = watchSettings(setS);
     const unwatchSharing = sharingItem.watch(setSharing);
     const unwatchNer = nerStatusItem.watch(setNerStatus);
