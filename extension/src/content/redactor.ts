@@ -30,6 +30,9 @@ export class Redactor {
   private scrubbed = new WeakMap<Element, Map<string, { orig: string; written: string }>>();
   private observer = new MutationObserver((m) => this.onMutations(m));
   private running = false;
+  private nerCache = new Map<string, Detection[]>();
+  private nerQueue: Array<() => void> = [];
+  private nerActive = 0;
   onChange?: (stats: Stats) => void;
   private changeTimer = 0;
 
@@ -161,8 +164,9 @@ export class Redactor {
     const dets = value.trim() ? detect(value, this.config.detect) : [];
     if (!dets.length) {
       if (parent.hasAttribute(ATTR)) this.reevaluateMark(parent);
-      if (this.config.ner && this.config.detect.categories?.pii !== false && value.trim().length >= 15) {
-        this.runNer(t, value);
+      const trimmed = value.trim();
+      if (this.config.ner && this.config.detect.categories?.pii !== false && trimmed.length >= 25 && /\s/.test(trimmed)) {
+        this.enqueueNer(t, value);
       }
       return;
     }
@@ -170,8 +174,30 @@ export class Redactor {
     else this.wrap(t, dets);
   }
 
-  private async runNer(t: Text, snapshot: string) {
-    const dets = await this.config.ner!.detect(snapshot);
+  private enqueueNer(t: Text, snapshot: string) {
+    const cached = this.nerCache.get(snapshot);
+    if (cached) {
+      this.applyNer(t, snapshot, cached);
+      return;
+    }
+    const run = async () => {
+      this.nerActive++;
+      try {
+        if (!this.running || !t.isConnected || t.data !== snapshot) return;
+        const dets = await this.config.ner!.detect(snapshot);
+        if (this.nerCache.size > 500) this.nerCache.clear();
+        this.nerCache.set(snapshot, dets);
+        this.applyNer(t, snapshot, dets);
+      } finally {
+        this.nerActive--;
+        this.nerQueue.shift()?.();
+      }
+    };
+    if (this.nerActive < 2) run();
+    else if (this.nerQueue.length < 40) this.nerQueue.push(run);
+  }
+
+  private applyNer(t: Text, snapshot: string, dets: Detection[]) {
     if (!this.running || !t.isConnected || t.data !== snapshot || !dets.length) return;
     const parent = t.parentElement;
     if (!parent) return;
