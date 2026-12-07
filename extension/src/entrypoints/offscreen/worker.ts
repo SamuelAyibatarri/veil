@@ -12,6 +12,7 @@ type NerItem = {
   entity_group?: string;
   entity?: string;
   score: number;
+  word: string;
   start?: number;
   end?: number;
 };
@@ -64,19 +65,35 @@ self.onmessage = async (e: MessageEvent<{ id: number; type: 'warmup' | 'detect';
     try {
       const run = await getNer();
       const items = await run(text, { ignore_labels: ['O'] });
-      const detections: Detection[] = [];
+      const groups: Array<{ label: string; score: number; word: string }> = [];
       for (const item of items) {
-        const label = item.entity_group ?? item.entity ?? '';
-        if (!/PER|LOC/.test(label) || item.score < 0.85) continue;
-        if (typeof item.start === 'number' && typeof item.end === 'number' && item.end > item.start) {
-          detections.push({
-            start: item.start,
-            end: item.end,
-            category: 'pii',
-            rule: label.includes('PER') ? 'ner-person' : 'ner-location',
-            confidence: item.score,
-          });
+        const raw = item.entity_group ?? item.entity ?? '';
+        const label = raw.split('-').pop() ?? '';
+        if (!/^(PER|LOC)$/.test(label)) continue;
+        const isBegin = raw.startsWith('B-');
+        const prev = groups[groups.length - 1];
+        if (isBegin || !prev || prev.label !== label) {
+          groups.push({ label, score: item.score, word: item.word.replace(/^##/, '') });
+        } else {
+          prev.score = Math.min(prev.score, item.score);
+          prev.word += item.word.startsWith('##') ? item.word.slice(2) : ` ${item.word}`;
         }
+      }
+
+      const detections: Detection[] = [];
+      let cursor = 0;
+      for (const g of groups) {
+        if (g.score < 0.85 || g.word.length < 2) continue;
+        const idx = text.indexOf(g.word, cursor);
+        if (idx === -1) continue;
+        detections.push({
+          start: idx,
+          end: idx + g.word.length,
+          category: 'pii',
+          rule: g.label === 'PER' ? 'ner-person' : 'ner-location',
+          confidence: g.score,
+        });
+        cursor = idx + g.word.length;
       }
       post({ id, detections });
     } catch {
